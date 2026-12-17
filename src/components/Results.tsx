@@ -11,6 +11,7 @@ const btn = "rounded-xl px-4 py-2 text-sm font-medium transition";
 export default function Results({ job }: { job: Job }) {
   const [tab, setTab] = useState(job.steps[0].capability);
   const [picked, setPicked] = useState<string>();
+  const [size, setSize] = useState("100");
   const step = job.steps.find((s) => s.capability === tab)!;
   const url = (n: string) => `/api/jobs/${job.id}/files/${encodeURIComponent(n)}`;
   const images = step.files.filter((f) => f.mime.startsWith("image/"));
@@ -45,6 +46,20 @@ export default function Results({ job }: { job: Job }) {
           )}
         </>
       ) : <p className="p-6 text-sm text-zinc-400">No preview for these files.</p>}
+      {glb && (
+        <div className="space-y-3 rounded-2xl border border-zinc-800 p-4">
+          <p className="text-sm font-medium">For 3D printing</p>
+          <label className="flex items-center gap-2 text-sm text-zinc-400">Size (longest side)
+            <input type="number" min={5} max={1000} value={size} onChange={(e) => setSize(e.target.value)}
+              className="w-20 rounded-lg border border-zinc-700 bg-zinc-900 p-1.5 text-white" /> mm</label>
+          <div className="flex flex-wrap gap-2">
+            {["stl", "3mf", "ply"].map((f) => (
+              <a key={f} className={`${btn} bg-violet-500 hover:bg-violet-400`}
+                href={`/api/jobs/${job.id}/export?format=${f}&size=${encodeURIComponent(size)}`}>Download {f.toUpperCase()}</a>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         {glb ? <>
           <a className={`${btn} bg-violet-500 hover:bg-violet-400`} href={`${url(glb.name)}?download`}>Download GLB</a>

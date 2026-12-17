@@ -153,7 +153,7 @@ export default function Home() {
                       <select className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-900 p-2" value={opts.detail} onChange={(e) => set("detail", e.target.value as Options["detail"])}>
                         <option value="low">Low (up to ~5k triangles)</option><option value="medium">Medium (up to ~25k)</option><option value="high">High (up to ~100k)</option>
                       </select></label>
-                    <label className="block">Relief depth: {opts.relief.toFixed(2)}
+                    <label className="block">Thickness: {opts.relief.toFixed(2)}
                       <input type="range" className="w-full accent-violet-500" min={0.05} max={0.6} step={0.05} value={opts.relief} onChange={(e) => set("relief", +e.target.value)} /></label>
                   </>}
                   {caps.includes("svg") && <label className="block">SVG colors: {opts.svgColors}

@@ -1,7 +1,7 @@
 import type { Capability } from "@/lib/adapters/types";
 
 export const LABELS: Record<Capability, { name: string; hint: string }> = {
-  mesh: { name: "3D model", hint: "GLB + OBJ, with turntable GIF" },
+  mesh: { name: "3D model", hint: "STL, 3MF, GLB, OBJ, PLY + turntable GIF" },
   svg: { name: "SVG trace", hint: "Vectorized" },
   cutout: { name: "Cutout & sticker", hint: "Transparent PNGs" },
   pixel: { name: "Pixel art", hint: "Sprite + upscaled" },
