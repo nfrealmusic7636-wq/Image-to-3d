@@ -31,7 +31,14 @@ export default function Results({ job }: { job: Job }) {
       {step.status === "failed" ? (
         <p className="rounded-2xl border border-red-900 bg-red-950/50 p-6 text-sm text-red-300">{step.error}</p>
       ) : glb ? (
-        <Viewer3D key={job.id} url={url(glb.name)} />
+        <>
+          {step.engine === "mock" && (
+            <p className="rounded-2xl border border-amber-700 bg-amber-950/40 p-4 text-sm text-amber-200">
+              This is the demo generator: it only puffs up the outline of your picture. For a full 3D model, add MESHY_API_KEY to the server and convert again.
+            </p>
+          )}
+          <Viewer3D key={job.id} url={url(glb.name)} />
+        </>
       ) : file ? (
         <>
           <Compare key={file.name} before={url("_original.png")} after={url(file.name)} pixelated={tab === "pixel"} />

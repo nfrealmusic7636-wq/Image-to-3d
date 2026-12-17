@@ -15,7 +15,7 @@ const toSrgb = (v: number) => 255 * Math.min(1, Math.max(0, v <= 0.0031308 ? v *
 const toLinear = (b: number) => (b <= 10.31475 ? b / 3294.6 : ((b / 255 + 0.055) / 1.055) ** 2.4);
 
 /** Flattens a GLB into one welded mesh in millimeters, longest side = sizeMm, resting on z = 0. Keeps the colors. */
-async function readGeometry(glb: Buffer, sizeMm: number) {
+async function readGeometry(glb: Buffer, sizeMm: number, upright: boolean) {
   const doc = await new NodeIO().readBinary(new Uint8Array(glb));
   const verts: number[] = [], tris: Tri[] = [], seen = new Map<string, number>();
   const images = new Map<Material, Image>();
@@ -41,6 +41,8 @@ async function readGeometry(glb: Buffer, sizeMm: number) {
       for (let i = 0; i < p.getCount(); i++) {
         const [x, y, z] = p.getElement(i, e);
         const v = [0, 1, 2].map((k) => m[k] * x + m[k + 4] * y + m[k + 8] * z + m[k + 12]);
+        // glTF has Y pointing up, slicers have Z. Without this a standing figure prints lying on its back.
+        if (upright) [v[1], v[2]] = [-v[2], v[1]];
         const key = v.map((n) => n.toFixed(6)).join();
         let id = seen.get(key);
         if (id === undefined) { id = verts.length / 3; verts.push(...v); seen.set(key, id); }
@@ -64,7 +66,7 @@ async function readGeometry(glb: Buffer, sizeMm: number) {
   return { verts, tris };
 }
 
-const MAX_TRIS = 350_000;
+const MAX_TRIS = 500_000;
 const TEXELS_PER_EDGE = 4;
 
 /**
@@ -171,8 +173,8 @@ function palette(colors: RGB[], weights: number[], max: number) {
   };
 }
 
-export async function convertGlb(glb: Buffer, format: Format, sizeMm: number, maxColors = 16): Promise<Buffer> {
-  const geometry = await readGeometry(glb, sizeMm);
+export async function convertGlb(glb: Buffer, format: Format, sizeMm: number, maxColors = 16, upright = false): Promise<Buffer> {
+  const geometry = await readGeometry(glb, sizeMm, upright);
   const { verts } = geometry;
   // STL has no color, so it keeps the original triangles.
   const faces = format === "stl" ? geometry.tris : refine(verts, geometry.tris);

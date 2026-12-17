@@ -14,6 +14,8 @@ export interface AdapterInput {
   image: Buffer;
   options: Options;
   signal: AbortSignal;
+  /** Optional: report 0 to 1 while a slow step runs. */
+  onProgress?: (done: number) => void;
 }
 
 export interface OutputFile {
