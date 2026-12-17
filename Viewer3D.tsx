@@ -140,6 +140,9 @@ export default function Viewer3D({ url }: { url: string }) {
       }
       enc.finish();
       setGif({ url: URL.createObjectURL(new Blob([new Uint8Array(enc.bytes())], { type: "image/gif" })) });
+    } catch {
+      setGif({});
+      alert("Couldn't create the GIF on this device.");
     } finally {
       mesh.rotation.y = 0;
       if (ctx.current === c) {

@@ -104,7 +104,7 @@ export default function Home() {
 
       <main className="mx-auto max-w-6xl px-5 pb-20"
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
-        onDragLeave={() => setDrag(false)}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false); }}
         onDrop={(e) => { e.preventDefault(); setDrag(false); take(e.dataTransfer.files[0]); }}>
         {!file && !jobs.length ? (
           <div className="mx-auto max-w-3xl pt-8 text-center sm:pt-16">
@@ -151,9 +151,9 @@ export default function Home() {
                   {caps.includes("mesh") && <>
                     <label className="block">Polycount / detail
                       <select className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-900 p-2" value={opts.detail} onChange={(e) => set("detail", e.target.value as Options["detail"])}>
-                        <option value="low">Low (up to ~5k triangles)</option><option value="medium">Medium (up to ~25k)</option><option value="high">High (up to ~100k)</option>
+                        <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
                       </select></label>
-                    <label className="block">Thickness: {opts.relief.toFixed(2)}
+                    <label className="block">Thickness (demo generator only): {opts.relief.toFixed(2)}
                       <input type="range" className="w-full accent-violet-500" min={0.05} max={0.6} step={0.05} value={opts.relief} onChange={(e) => set("relief", +e.target.value)} /></label>
                   </>}
                   {caps.includes("svg") && <label className="block">SVG colors: {opts.svgColors}

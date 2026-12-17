@@ -6,7 +6,7 @@ import type { Capability, Options } from "./adapters/types";
 import { removeBackground } from "./prep";
 
 export interface JobFile { name: string; mime: string; size: number }
-export interface Step { capability: Capability; status: "queued" | "running" | "done" | "failed"; error?: string; files: JobFile[] }
+export interface Step { capability: Capability; status: "queued" | "running" | "done" | "failed"; error?: string; engine?: string; files: JobFile[] }
 export interface Job {
   id: string;
   filename: string;
@@ -53,14 +53,18 @@ async function run(job: Job, original: Buffer, options: Options) {
   await acquire();
   job.status = "running";
   try {
+    await save(job.id, "_original.png", original);
     const image = options.removeBackground ? await removeBackground(original) : original;
     await save(job.id, "_input.png", image);
     job.progress = 10;
     for (const [i, step] of job.steps.entries()) {
       step.status = "running";
       try {
-        const timeout = Number(process.env.ADAPTER_TIMEOUT_MS) || 300_000;
-        const files = await getAdapter(step.capability).run({ image, options, signal: AbortSignal.timeout(timeout) });
+        const timeout = Number(process.env.ADAPTER_TIMEOUT_MS) || 900_000;
+        const adapter = getAdapter(step.capability);
+        step.engine = adapter.id;
+        const onProgress = (done: number) => { job.progress = Math.round(10 + (90 * (i + Math.min(1, Math.max(0, done)))) / job.steps.length); };
+        const files = await adapter.run({ image, options, signal: AbortSignal.timeout(timeout), onProgress });
         for (const f of files) {
           // Names can come from a remote API: never let them escape the job folder.
           const name = path.basename(f.name).replace(/[^\w.-]/g, "_").replace(/^[._]+/, "") || "output.bin";
