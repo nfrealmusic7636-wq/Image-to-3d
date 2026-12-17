@@ -18,22 +18,26 @@ const QUALITY = {
 interface Param { parameter_name: string | null; component?: string; parameter_has_default?: boolean; parameter_default?: unknown }
 type Endpoint = { parameters: Param[] };
 
-/** Gradio returns files as {path,url} objects, sometimes nested in a list or tuple. */
-function findFile(v: unknown): { url?: string; path?: string } | undefined {
-  if (Array.isArray(v)) { for (const x of v) { const f = findFile(x); if (f) return f; } return; }
-  if (v && typeof v === "object") {
+/** Gradio returns files as {path,url,orig_name} objects, sometimes nested in a list or tuple. */
+interface GFile { url?: string; path?: string; orig_name?: string }
+function findFiles(v: unknown, out: GFile[] = []): GFile[] {
+  if (Array.isArray(v)) v.forEach((x) => findFiles(x, out));
+  else if (v && typeof v === "object") {
     const o = v as Record<string, unknown>;
-    if (typeof o.url === "string" || typeof o.path === "string") return o as { url?: string; path?: string };
-    for (const x of Object.values(o)) { const f = findFile(x); if (f) return f; }
+    if (typeof o.url === "string" || typeof o.path === "string") out.push(o as GFile);
+    else Object.values(o).forEach((x) => findFiles(x, out));
   }
+  return out;
 }
 
 const friendly = (e: unknown) => {
   const msg = e instanceof Error ? e.message : typeof e === "object" && e ? String((e as { message?: unknown }).message ?? JSON.stringify(e)) : String(e);
+  // Messages this adapter wrote itself are already clear; do not re-interpret words inside them.
+  if (/^(The Space|TRELLIS took|Could not reach|TRELLIS_SPACE)/.test(msg)) return msg.slice(0, 600);
   if (/quota|exceeded.*gpu|ZeroGPU/i.test(msg)) return "The free GPU quota is used up. Add an HF_TOKEN from a free account, or try again later.";
   if (/queue.*full|too many|busy/i.test(msg)) return "The TRELLIS Space is busy. Try again in a minute.";
   if (/paused|sleeping|runtime error|not found|404/i.test(msg)) return `The TRELLIS Space is not available (${msg.slice(0, 120)}).`;
-  return msg.slice(0, 300);
+  return msg.slice(0, 600);
 };
 
 export const trellis: Adapter = {
@@ -133,16 +137,41 @@ export const trellis: Adapter = {
 
       // 3. Extract the textured GLB.
       const out = await call(glbName, args(glbName, need(glbName), { mesh_simplify: q.simplify, texture_size: q.texture }));
-      const f = findFile(out);
-      const url = f?.url || (f?.path ? `${client.config?.root}/gradio_api/file=${f.path}` : undefined);
-      if (!url) throw new Error("The Space returned no GLB file");
+      const root = String(client.config?.root ?? "").replace(/\/$/, "");
+      const trustedHost = (() => { try { return new URL(root).host; } catch { return ""; } })();
+      // Only send the token to the Space itself, never to another address the Space might name.
+      const authFor = (u: string): Record<string, string> => {
+        try { const h = new URL(u).host; return token && (h === trustedHost || h.endsWith(".hf.space") || h === "huggingface.co") ? { Authorization: `Bearer ${token}` } : {}; }
+        catch { return {}; }
+      };
+      const isGlbName = (f: GFile) => /\.glb(\?|$)/i.test(`${f.orig_name ?? ""} ${f.path ?? ""} ${f.url ?? ""}`);
+      const files = findFiles(out).sort((x, y) => Number(isGlbName(y)) - Number(isGlbName(x)));
+      if (!files.length) throw new Error("The Space returned no GLB file");
       onProgress?.(0.9);
 
-      const res = await fetch(url, { signal, headers: token ? { Authorization: `Bearer ${token}` } : {} });
-      if (!res.ok) throw new Error(`Couldn't download the model (${res.status})`);
-      const data = Buffer.from(await res.arrayBuffer());
-      if (data.subarray(0, 4).toString("latin1") !== "glTF") throw new Error("The Space returned something that is not a GLB file");
-      return [{ name: "model.glb", mime: "model/gltf-binary", data }];
+      // Try every file the Space returned; the first real GLB wins.
+      const seen: string[] = [];
+      for (const f of files) {
+        const urls = [f.url, f.path ? `${root}/gradio_api/file=${f.path}` : undefined].filter((u, i, a): u is string => !!u && a.indexOf(u) === i);
+        for (const u of urls) {
+          try {
+            const res = await fetch(u, { signal, headers: authFor(u) });
+            const data = Buffer.from(await res.arrayBuffer());
+            if (res.ok && data.subarray(0, 4).toString("latin1") === "glTF") {
+              return [{ name: "model.glb", mime: "model/gltf-binary", data }];
+            }
+            const type = res.headers.get("content-type") ?? "unknown type";
+            const head = data.subarray(0, 70);
+            const looksText = head.length > 0 && head.every((c) => c === 9 || c === 10 || c === 13 || (c >= 32 && c < 127));
+            const peek = looksText ? ` "${head.toString("utf8").replace(/\s+/g, " ")}"` : ` starts with "${data.toString("latin1", 0, 4).replace(/[^\x20-\x7e]/g, "?")}"`;
+            seen.push(`${new URL(u).pathname.split("/").slice(-2).join("/")}: ${res.status} ${type}, ${data.length} bytes${peek}`);
+          } catch (e) {
+            if (signal.aborted) throw e;
+            seen.push(`${u.slice(0, 60)}: ${(e as Error).message}`);
+          }
+        }
+      }
+      throw new Error(`The Space returned no valid GLB file. It sent: ${seen.join(" | ")}`);
     } catch (e) {
       throw new Error(friendly(e));
     } finally {
