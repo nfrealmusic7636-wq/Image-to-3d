@@ -50,10 +50,22 @@ export const trellis: Adapter = {
     catch (e) { throw new Error(`Could not reach the TRELLIS Space "${space}": ${friendly(e)}`); }
 
     const eps = (await client.view_api()).named_endpoints as unknown as Record<string, Endpoint>;
-    const need = (name: string) => {
-      if (!eps[name]) throw new Error(`"${space}" has no ${name} endpoint. Is it a TRELLIS Space?`);
-      return eps[name].parameters;
-    };
+    const names = Object.keys(eps);
+    const has = (ps: Param[], ...keys: string[]) => keys.every((k) => ps.some((p) => p.parameter_name === k));
+    // Prefer the usual endpoint name, but fall back to matching by parameters: ZeroGPU wrappers and
+    // forks sometimes expose the same steps under other names.
+    const pick = (preferred: string, match: (ps: Param[]) => boolean) =>
+      eps[preferred] ? preferred : names.find((n) => match(eps[n].parameters));
+    const startName = names.find((n) => /(^|\/)start_session(_\d+)?$/.test(n));
+    const preName = pick("/preprocess_image", () => false);
+    const genName = pick("/image_to_3d", (ps) => has(ps, "ss_sampling_steps", "slat_sampling_steps"));
+    const glbName = pick("/extract_glb", (ps) => has(ps, "mesh_simplify", "texture_size"));
+    if (!genName || !glbName) {
+      throw new Error(
+        `"${space}" does not look like a TRELLIS Space (no generate / GLB steps). It offers: ${names.slice(0, 12).join(", ") || "no named endpoints"}.`,
+      );
+    }
+    const need = (name: string) => eps[name].parameters;
 
     /** Build named arguments: ours where the Space has that parameter, its own defaults elsewhere. */
     const args = (params: Param[], ours: Record<string, unknown>) => {
@@ -87,15 +99,19 @@ export const trellis: Adapter = {
       const file = handle_file(new Blob([new Uint8Array(image)], { type: "image/png" }));
       let img: unknown = file;
 
+      // 0. Open the session. The Space makes its per-session working folder here; a browser does this
+      //    on page load, so an API client has to do it by hand.
+      if (startName) await call(startName, args(need(startName), {}));
+
       // 1. Optional preprocess step (some Spaces need it to set up the session).
-      if (eps["/preprocess_image"]) {
-        const pre = (await call("/preprocess_image", args(need("/preprocess_image"), { image: file }))) as unknown[] | undefined;
+      if (preName) {
+        const pre = (await call(preName, args(need(preName), { image: file }))) as unknown[] | undefined;
         if (pre?.[0]) img = pre[0];
       }
       onProgress?.(0.1);
 
       // 2. Generate (the slow, GPU-heavy step).
-      await call("/image_to_3d", args(need("/image_to_3d"), {
+      await call(genName, args(need(genName), {
         image: img,
         seed: 0,
         randomize_seed: false,
@@ -107,7 +123,7 @@ export const trellis: Adapter = {
       onProgress?.(0.75);
 
       // 3. Extract the textured GLB.
-      const out = await call("/extract_glb", args(need("/extract_glb"), { mesh_simplify: q.simplify, texture_size: q.texture }));
+      const out = await call(glbName, args(need(glbName), { mesh_simplify: q.simplify, texture_size: q.texture }));
       const f = findFile(out);
       const url = f?.url || (f?.path ? `${client.config?.root}/gradio_api/file=${f.path}` : undefined);
       if (!url) throw new Error("The Space returned no GLB file");
