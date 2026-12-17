@@ -67,15 +67,20 @@ export const trellis: Adapter = {
     }
     const need = (name: string) => eps[name].parameters;
 
+    const file = handle_file(new Blob([new Uint8Array(image)], { type: "image/png" }));
+
     /** Build named arguments: ours where the Space has that parameter, its own defaults elsewhere. */
-    const args = (params: Param[], ours: Record<string, unknown>) => {
+    const args = (label: string, params: Param[], ours: Record<string, unknown>) => {
       const out: Record<string, unknown> = {};
       for (const p of params) {
         // Hidden session state (gr.State) is listed without a name; the server fills it in itself.
         if (p.component === "state" || !p.parameter_name) continue;
-        if (p.parameter_name in ours) out[p.parameter_name] = ours[p.parameter_name];
-        else if (p.parameter_has_default) out[p.parameter_name] = p.parameter_default;
-        else throw new Error(`The Space needs a "${p.parameter_name}" value this site does not know how to fill.`);
+        const key = p.parameter_name;
+        if (key in ours) out[key] = ours[key];
+        else if (p.parameter_has_default) out[key] = p.parameter_default;
+        else if (p.component === "image" || /^image$/i.test(key)) out[key] = file; // any required picture input
+        else if (p.component === "gallery") out[key] = [];
+        else throw new Error(`The Space's "${label}" step needs a "${key}" value (${p.component ?? "unknown type"}) this site does not know how to fill.`);
       }
       return out;
     };
@@ -95,23 +100,27 @@ export const trellis: Adapter = {
       return Promise.race([work, aborted]).finally(() => signal.removeEventListener("abort", onAbort));
     };
 
+    // Setup steps are optional: if one fails, carry on and let the real step report any real problem.
+    const soft = async <T,>(f: () => Promise<T>): Promise<T | undefined> => {
+      try { return await f(); } catch (e) { if (signal.aborted) throw e; return undefined; }
+    };
+
     try {
-      const file = handle_file(new Blob([new Uint8Array(image)], { type: "image/png" }));
       let img: unknown = file;
 
       // 0. Open the session. The Space makes its per-session working folder here; a browser does this
       //    on page load, so an API client has to do it by hand.
-      if (startName) await call(startName, args(need(startName), {}));
+      if (startName) await soft(() => call(startName, args(startName, need(startName), {})));
 
       // 1. Optional preprocess step (some Spaces need it to set up the session).
       if (preName) {
-        const pre = (await call(preName, args(need(preName), { image: file }))) as unknown[] | undefined;
+        const pre = (await soft(() => call(preName, args(preName, need(preName), { image: file })))) as unknown[] | undefined;
         if (pre?.[0]) img = pre[0];
       }
       onProgress?.(0.1);
 
       // 2. Generate (the slow, GPU-heavy step).
-      await call(genName, args(need(genName), {
+      await call(genName, args(genName, need(genName), {
         image: img,
         seed: 0,
         randomize_seed: false,
@@ -123,7 +132,7 @@ export const trellis: Adapter = {
       onProgress?.(0.75);
 
       // 3. Extract the textured GLB.
-      const out = await call(glbName, args(need(glbName), { mesh_simplify: q.simplify, texture_size: q.texture }));
+      const out = await call(glbName, args(glbName, need(glbName), { mesh_simplify: q.simplify, texture_size: q.texture }));
       const f = findFile(out);
       const url = f?.url || (f?.path ? `${client.config?.root}/gradio_api/file=${f.path}` : undefined);
       if (!url) throw new Error("The Space returned no GLB file");
