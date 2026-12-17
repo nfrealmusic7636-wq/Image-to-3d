@@ -5,7 +5,7 @@ import { getJob, jobDir } from "@/lib/jobs";
 export async function GET(req: Request, { params }: { params: Promise<{ id: string; name: string }> }) {
   const { id, name } = await params;
   const job = getJob(id);
-  const file = name === "_input.png" ? { name, mime: "image/png" } : job?.steps.flatMap((s) => s.files).find((f) => f.name === name);
+  const file = name === "_input.png" || name === "_original.png" ? { name, mime: "image/png" } : job?.steps.flatMap((s) => s.files).find((f) => f.name === name);
   if (!job || !file) return new Response("Not found", { status: 404 });
   const data = await readFile(path.join(jobDir(id), file.name)).catch(() => null);
   if (!data) return new Response("Not found", { status: 404 });

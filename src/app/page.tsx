@@ -104,7 +104,7 @@ export default function Home() {
 
       <main className="mx-auto max-w-6xl px-5 pb-20"
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
-        onDragLeave={() => setDrag(false)}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false); }}
         onDrop={(e) => { e.preventDefault(); setDrag(false); take(e.dataTransfer.files[0]); }}>
         {!file && !jobs.length ? (
           <div className="mx-auto max-w-3xl pt-8 text-center sm:pt-16">

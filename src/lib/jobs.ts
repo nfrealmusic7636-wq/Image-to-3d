@@ -53,6 +53,7 @@ async function run(job: Job, original: Buffer, options: Options) {
   await acquire();
   job.status = "running";
   try {
+    await save(job.id, "_original.png", original);
     const image = options.removeBackground ? await removeBackground(original) : original;
     await save(job.id, "_input.png", image);
     job.progress = 10;
