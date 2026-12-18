@@ -47,6 +47,7 @@ export const trellis: Adapter = {
     if (!space) throw new Error("TRELLIS_SPACE is not set");
     const token = process.env.HF_TOKEN as `hf_${string}` | undefined;
     const q = QUALITY[options.detail];
+    console.log("[trellis] HF_TOKEN:", token ? `set (${token.slice(0, 5)}...${token.slice(-4)}, ${token.length} chars)` : "NOT set", "| space:", space);
 
     // One client = one session. The Space keeps the generated model server-side between calls.
     let client: Client;
@@ -177,6 +178,7 @@ export const trellis: Adapter = {
       }
       throw new Error(`The Space returned no valid GLB file. It sent: ${seen.join(" | ")}`);
     } catch (e) {
+      console.error("[trellis] raw error from Space:", e);
       throw new Error(friendly(e));
     } finally {
       // close() aborts the client's event stream, which can surface as an unhandled AbortError
