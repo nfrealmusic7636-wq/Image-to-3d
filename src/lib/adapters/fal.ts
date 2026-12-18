@@ -9,7 +9,7 @@ const QUALITY = {
   low: { steps: 8, simplify: 0.97, texture: 512 },
   medium: { steps: 12, simplify: 0.95, texture: 1024 },
   high: { steps: 12, simplify: 0.95, texture: 2048 },
-} as const;
+};
 
 export const falTrellis: Adapter = {
   id: "fal",
@@ -32,7 +32,8 @@ export const falTrellis: Adapter = {
           slat_sampling_steps: q.steps,
           mesh_simplify: q.simplify,
           texture_size: q.texture,
-        },
+          // fal's own example sends a number; the client's typings differ between versions, so don't fight them.
+        } as never,
         abortSignal: signal,
         logs: false,
       });
