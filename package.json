@@ -11,7 +11,7 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "dependencies": {
+  "dependencies": { "@fal-ai/client": "^1.2.0",
     "@gltf-transform/core": "^4.5.1",
     "@gradio/client": "^2.9.0",
     "gifenc": "^1.0.3",
