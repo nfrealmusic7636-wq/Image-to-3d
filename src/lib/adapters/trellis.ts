@@ -34,7 +34,7 @@ const friendly = (e: unknown) => {
   const msg = e instanceof Error ? e.message : typeof e === "object" && e ? String((e as { message?: unknown }).message ?? JSON.stringify(e)) : String(e);
   // Messages this adapter wrote itself are already clear; do not re-interpret words inside them.
   if (/^(The Space|TRELLIS took|Could not reach|TRELLIS_SPACE)/.test(msg)) return msg.slice(0, 600);
-  if (/quota|exceeded.*gpu|ZeroGPU/i.test(msg)) return "The free GPU quota is used up. Add an HF_TOKEN from a free account, or try again later.";
+  if (/quota|exceeded.*gpu|ZeroGPU/i.test(msg)) return `The free GPU quota is used up. HF_TOKEN is ${process.env.HF_TOKEN ? "set" : "NOT set"}. The Space said: ${msg.slice(0, 400)}`;
   if (/queue.*full|too many|busy/i.test(msg)) return "The TRELLIS Space is busy. Try again in a minute.";
   if (/paused|sleeping|runtime error|not found|404/i.test(msg)) return `The TRELLIS Space is not available (${msg.slice(0, 120)}).`;
   return msg.slice(0, 600);
