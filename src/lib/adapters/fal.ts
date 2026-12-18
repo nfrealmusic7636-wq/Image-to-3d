@@ -6,10 +6,10 @@ import type { Adapter } from "./types";
  * FAL_KEY  your fal.ai API key (server side only, put it in .env)
  */
 const QUALITY = {
-  low: { steps: 8, simplify: 0.97, texture: "512" },
-  medium: { steps: 12, simplify: 0.95, texture: "1024" },
-  high: { steps: 12, simplify: 0.95, texture: "2048" },
-};
+  low: { steps: 8, simplify: 0.97, texture: 512 },
+  medium: { steps: 12, simplify: 0.95, texture: 1024 },
+  high: { steps: 12, simplify: 0.95, texture: 2048 },
+} as const;
 
 export const falTrellis: Adapter = {
   id: "fal",
