@@ -48,9 +48,16 @@ export const falTrellis: Adapter = {
       }
       return [{ name: "model.glb", mime: "model/gltf-binary", data }];
     } catch (e) {
+      console.error("[fal] raw error:", e);
       if (signal.aborted) throw new Error("The 3D model took too long. Raise ADAPTER_TIMEOUT_MS and try again.");
-      const msg = e instanceof Error ? e.message : String(e);
-      throw new Error(/unauthorized|401|403/i.test(msg) ? "fal.ai rejected the key. Check FAL_KEY." : msg.slice(0, 600));
+      const err = e as { message?: string; status?: number; body?: unknown; name?: string };
+      const msg = err?.message || "";
+      let detail = "";
+      try { detail = err?.body ? JSON.stringify(err.body).slice(0, 400) : ""; } catch { /* ignore */ }
+      const full = [err?.status ? `HTTP ${err.status}` : "", msg, detail].filter(Boolean).join(" | ") || `${err?.name ?? "Unknown error"} (no details)`;
+      if (/unauthorized|401|403|forbidden|invalid.*key/i.test(full)) throw new Error(`fal.ai rejected the key. Check FAL_KEY. (${full.slice(0, 200)})`);
+      if (/balance|credit|payment|402|exhausted|locked/i.test(full)) throw new Error(`fal.ai says your account is out of credit: ${full.slice(0, 300)}`);
+      throw new Error(`fal.ai failed: ${full.slice(0, 600)}`);
     }
   },
 };
