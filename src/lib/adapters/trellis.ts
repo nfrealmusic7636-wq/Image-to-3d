@@ -61,7 +61,8 @@ export const trellis: Adapter = {
     const pick = (preferred: string, match: (ps: Param[]) => boolean) =>
       eps[preferred] ? preferred : names.find((n) => match(eps[n].parameters));
     const startName = names.find((n) => /(^|\/)start_session(_\d+)?$/.test(n));
-    const preName = pick("/preprocess_image", () => false);
+    const preName = eps["/preprocess_image"] ? "/preprocess_image" : names.find((n) => /preprocess/i.test(n));
+    console.log("[trellis] endpoints:", names, "| start:", startName, "| pre:", preName, "| gen:", genName, "| glb:", glbName);
     const genName = pick("/image_to_3d", (ps) => has(ps, "ss_sampling_steps", "slat_sampling_steps"));
     const glbName = pick("/extract_glb", (ps) => has(ps, "mesh_simplify", "texture_size"));
     if (!genName || !glbName) {
@@ -106,7 +107,7 @@ export const trellis: Adapter = {
 
     // Setup steps are optional: if one fails, carry on and let the real step report any real problem.
     const soft = async <T,>(f: () => Promise<T>): Promise<T | undefined> => {
-      try { return await f(); } catch (e) { if (signal.aborted) throw e; return undefined; }
+      try { return await f(); } catch (e) { if (signal.aborted) throw e; console.warn("[trellis] optional step failed:", e); return undefined; }
     };
 
     try {
@@ -119,7 +120,10 @@ export const trellis: Adapter = {
       // 1. Optional preprocess step (some Spaces need it to set up the session).
       if (preName) {
         const pre = (await soft(() => call(preName, args(preName, need(preName), { image: file })))) as unknown[] | undefined;
-        if (pre?.[0]) img = pre[0];
+        if (pre?.[0]) { img = pre[0]; console.log("[trellis] preprocess OK, using cleaned image:", JSON.stringify(pre[0]).slice(0, 300)); }
+        else console.warn("[trellis] preprocess gave no image, sending the RAW upload (this makes flat slabs)");
+      } else {
+        console.warn("[trellis] no preprocess endpoint found, sending the RAW upload (this makes flat slabs)");
       }
       onProgress?.(0.1);
 
