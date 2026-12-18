@@ -62,9 +62,9 @@ export const trellis: Adapter = {
       eps[preferred] ? preferred : names.find((n) => match(eps[n].parameters));
     const startName = names.find((n) => /(^|\/)start_session(_\d+)?$/.test(n));
     const preName = eps["/preprocess_image"] ? "/preprocess_image" : names.find((n) => /preprocess/i.test(n));
-    console.log("[trellis] endpoints:", names, "| start:", startName, "| pre:", preName, "| gen:", genName, "| glb:", glbName);
     const genName = pick("/image_to_3d", (ps) => has(ps, "ss_sampling_steps", "slat_sampling_steps"));
     const glbName = pick("/extract_glb", (ps) => has(ps, "mesh_simplify", "texture_size"));
+    console.log("[trellis] endpoints:", names, "| start:", startName, "| pre:", preName, "| gen:", genName, "| glb:", glbName);
     if (!genName || !glbName) {
       throw new Error(
         `"${space}" does not look like a TRELLIS Space (no generate / GLB steps). It offers: ${names.slice(0, 12).join(", ") || "no named endpoints"}.`,
